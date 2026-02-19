@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>MeetFlow</title>
+
+<style>
+body{
+margin:0;
+font-family:Segoe UI;
+background:radial-gradient(circle at center,#0f2a2d,#02060a);
+color:white;
+text-align:center;
+}
+
+.nav{
+display:flex;
+align-items:center;
+padding:20px;
+font-weight:bold;
+color:#43e6d2;
+font-size:22px;
+}
+
+.hero{
+margin-top:80px;
+}
+
+h1{
+font-size:60px;
+font-weight:700;
+}
+
+.gradient{
+color:#43e6d2;
+}
+
+.sub{
+color:#8fa6b2;
+margin-top:10px;
+}
+
+.card{
+margin:auto;
+margin-top:40px;
+width:450px;
+padding:30px;
+border-radius:20px;
+background:rgba(255,255,255,0.04);
+box-shadow:0 0 60px rgba(0,255,200,0.1);
+}
+
+.btn{
+width:100%;
+padding:16px;
+border:none;
+border-radius:30px;
+font-size:18px;
+background:linear-gradient(90deg,#38d2c7,#3cb7c3);
+color:black;
+cursor:pointer;
+font-weight:bold;
+}
+
+.inputbox{
+margin-top:20px;
+display:flex;
+gap:10px;
+}
+
+input{
+flex:1;
+padding:14px;
+background:#0c1820;
+border:none;
+border-radius:12px;
+color:white;
+}
+/* ===== Meeting Card Container ===== */
+.meeting-box{
+    width: 520px;
+    margin: 60px auto;
+    padding: 40px;
+    border-radius: 18px;
+
+    background: rgba(20,25,40,0.85);
+    backdrop-filter: blur(18px);
+
+    box-shadow:
+        0 0 40px rgba(0,255,200,0.15),
+        inset 0 0 25px rgba(0,255,200,0.05);
+
+    text-align: center;
+    color: #e8f1ff;
+    font-family: "Segoe UI", sans-serif;
+}
+
+/* ===== Start Meeting Button ===== */
+.meeting-box button{
+    border: none;
+    outline: none;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: .3px;
+
+    padding: 14px 22px;
+    border-radius: 12px;
+
+    background: linear-gradient(90deg,#20e3b2,#29b6f6);
+    color: #0a0f1a;
+
+    transition: all .25s ease;
+}
+
+.meeting-box button:hover{
+    transform: translateY(-2px);
+    box-shadow: 0 0 18px rgba(32,227,178,0.6);
+}
+
+/* ===== Result Area ===== */
+#meetingResult{
+    margin-top: 25px;
+    padding-top: 15px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+}
+
+/* ===== Meeting Label ===== */
+#meetingResult p{
+    color:#9fb3d1;
+    font-size:14px;
+    margin-bottom:10px;
+}
+
+/* ===== Meeting Link Input ===== */
+#meetingLink{
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+
+    border:1px solid rgba(0,255,200,0.25);
+    background:#0e1424;
+    color:#1ef2c7;
+
+    font-size:14px;
+    margin-bottom:12px;
+
+    outline:none;
+}
+
+/* ===== Copy Button ===== */
+#meetingResult button{
+    margin-top:8px;
+    background:#1ef2c7;
+    color:#04151a;
+}
+
+#meetingResult button:hover{
+    box-shadow:0 0 20px rgba(30,242,199,0.7);
+}
+
+/* ===== Join Button ===== */
+/* ===== JOIN BUTTON (PRO STYLED) ===== */
+
+.joinbtn{
+    padding:14px 20px;
+    border-radius:12px;
+    border:none;
+
+    font-size:15px;
+    font-weight:600;
+    letter-spacing:.3px;
+
+    background:linear-gradient(90deg,#00ffa6,#00c3ff);
+    color:#03121a;
+
+    cursor:pointer;
+    transition:all .25s ease;
+
+    box-shadow:
+        0 0 12px rgba(0,255,200,0.25),
+        inset 0 0 8px rgba(255,255,255,0.05);
+}
+
+.joinbtn:hover{
+    transform:translateY(-2px);
+    box-shadow:
+        0 0 22px rgba(0,255,200,0.6);
+}
+
+.joinbtn:active{
+    transform:scale(.96);
+}
+
+
+
+</style>
+</head>
+
+<body>
+
+<div class="nav">🎥 MeetFlow</div>
+
+<div class="hero">
+<h1>Meetings made <span class="gradient">effortless</span></h1>
+
+<p class="sub">
+Start or join a meeting instantly. No downloads — just connect.
+</p>
+
+<div class="card">
+
+<div class="meeting-box">
+
+    <button onclick="startMeeting()">+ Start New Meeting</button>
+
+    <div id="meetingResult" style="display:none;margin-top:20px;">
+
+        <p>Your Meeting Link:</p>
+
+        <input id="meetingLink" readonly />
+
+        <button onclick="copyLink()">Copy</button>
+
+        <br><br>
+
+        <a id="joinBtn" target="_blank">
+            <button>Join Now</button>
+        </a>
+
+    </div>
+
+</div>
+
+<p style="margin-top:20px;color:#8fa6b2">OR JOIN EXISTING</p>
+
+<div class="inputbox">
+<input id="roomInput" placeholder="Enter meeting code">
+<button class="joinbtn" onclick="joinRoom()">Join</button>
+</div>
+
+</div>
+</div>
+
+<script>
+
+let createdRoom="";
+
+function createMeeting(){
+
+fetch("/create-room")
+.then(r=>r.json())
+.then(data=>{
+createdRoom=data.room;
+document.getElementById("linkArea").style.display="block";
+document.getElementById("meetingLink").innerText=
+window.location.origin+"/meeting/"+createdRoom;
+})
+}
+
+function joinNow(){
+window.location="/meeting/"+createdRoom;
+}
+
+function joinRoom(){
+const code=document.getElementById("roomInput").value;
+window.location="/meeting/"+code;
+}
+
+function startMeeting(){
+
+    fetch("/create-meeting")
+    .then(res => res.json())
+    .then(data => {
+
+        document.getElementById("meetingResult").style.display = "block";
+
+        document.getElementById("meetingLink").value = data.link;
+
+        document.getElementById("joinBtn").href = data.link;
+
+    });
+}
+
+function copyLink(){
+
+    const input = document.getElementById("meetingLink");
+
+    input.select();
+    document.execCommand("copy");
+
+    alert("Meeting link copied!");
+}
+
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>MeetFlow Ultra</title>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+/* ================= BASE ================= */
+
+body{
+    margin:0;
+    background:#020f1c;
+    font-family:Arial;
+    color:white;
+    overflow:hidden;
+}
+
+/* ================= TOPBAR ================= */
+
+.topbar{
+    height:60px;
+    background:#02101e;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 20px;
+}
+
+.room{
+    background:#0b2b44;
+    padding:6px 14px;
+    border-radius:20px;
+}
+
+/* ================= LAYOUT ================= */
+
+.main{
+    height:calc(100vh - 60px);
+    display:flex;
+}
+
+/* VIDEO GRID */
+
+#video-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px,1fr));
+    gap:14px;
+    padding:20px;
+    width:100%;
+    height:100%;
+    align-content:flex-start;
+}
+
+.video-tile{
+    position:relative;
+    background:#000;
+    border-radius:14px;
+    overflow:hidden;
+    aspect-ratio:17/8;
+}
+
+.video-tile video{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+}
+
+.name{
+    position:absolute;
+    bottom:10px;
+    left:10px;
+    background:rgba(0,0,0,0.6);
+    padding:4px 10px;
+    border-radius:6px;
+    font-size:13px;
+}
+
+/* SELF CAMERA FLOAT */
+
+#self-video{
+    position:fixed;
+    bottom:90px;
+    right:20px;
+    width:210px;
+    height:140px;
+    border-radius:12px;
+    overflow:hidden;
+    background:black;
+    z-index:999;
+}
+
+#self-video video{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+}
+
+/* SIDEBAR */
+
+.sidebar{
+    width:260px;
+    background:#06213b;
+    padding:16px;
+}
+
+@media(max-width:900px){
+    .sidebar{
+        display:none;
+    }
+}
+
+.controls-bar{
+    position:fixed;
+    bottom:20px;
+    left:50%;
+    transform:translateX(-50%);
+    background:linear-gradient(180deg,#0b1f33,#081826);
+    padding:14px 18px;
+    border-radius:40px;
+    display:flex;
+    gap:14px;
+    box-shadow:0 10px 40px rgba(0,0,0,.6);
+    z-index:999;
+}
+
+.control-btn{
+    width:56px;
+    height:56px;
+    border-radius:50%;
+    border:1px solid rgba(255,255,255,.1);
+    background:rgba(255,255,255,.04);
+    color:white;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    backdrop-filter:blur(12px);
+    transition:.25s ease;
+}
+
+.control-btn svg{
+    width:22px;
+    height:22px;
+    stroke-width:1.6;
+}
+
+.control-btn:hover{
+    transform:translateY(-2px);
+    background:rgba(255,255,255,.08);
+}
+
+.control-btn.active{
+    background:#d33;
+}
+
+.control-btn.leave{
+    background:#e53935;
+    border:none;
+}
+
+.control-btn.leave:hover{
+    background:#ff3d3d;
+}
+.participants-count{
+    position:absolute;
+    right:20px;
+    top:15px;
+    background:#0f2b3a;
+    color:#fff;
+    padding:6px 14px;
+    border-radius:20px;
+    font-size:14px;
+    font-weight:500;
+}
+
+.participants-list{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    padding:14px;
+    overflow-y:auto;
+}
+
+.participant-item{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:10px;
+    border-radius:10px;
+    background:rgba(255,255,255,0.04 implied by your UI);
+    color:#fff;
+    font-size:14px;
+}
+
+.participant-avatar{
+    width:36px;
+    height:36px;
+    border-radius:50%;
+    background:#2b7cff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:bold;
+}
+
+
+/* MOBILE OPTIMIZATION */
+
+@media(max-width:600px){
+
+    #self-video{
+        width:130px;
+        height:90px;
+        right:10px;
+        bottom:80px;
+    }
+
+    .controls{
+        gap:10px;
+    }
+
+    .control{
+        width:48px;
+        height:48px;
+    }
+
+}
+@media(max-width:768px){
+    .participants-count{
+        top:10px;
+        right:10px;
+        font-size:12px;
+        padding:5px 10px;
+    }
+}
+
+
+</style>
+</head>
+
+<body>
+
+<div class="topbar">
+    <h3>🚀 MeetFlow Ultra</h3>
+    <div class="participants-count">
+        👥 <span id="participantsNumber">1</span>
+    </div>
+</div>
+</div>
+
+<div class="main">
+
+    <div id="video-grid"></div>
+
+    <div class="sidebar">
+        <div class="participants-panel">
+            <h3>Participants</h3>
+
+            <div id="participantsList" class="participants-list"></div>
+        </div>
+        <button id="report-btn" style="
+            margin-top:20px;
+            width:100%;
+            padding:10px;
+            background:#2b7cff;
+            border:none;
+            color:white;
+            border-radius:8px;
+            cursor:pointer;
+            ">
+            📊 Generate Report
+        </button>
+
+    </div>
+
+</div>
+
+
+<div class="controls-bar">
+
+    <button id="mic-btn" class="control-btn">
+        <i data-lucide="mic"></i>
+    </button>
+
+    <button id="cam-btn" class="control-btn">
+        <i data-lucide="video"></i>
+    </button>
+
+    <button id="leave-btn" class="control-btn leave">
+        <i data-lucide="phone-off"></i>
+    </button>
+
+</div>
+
+<script>
+
+/* ================= SOCKET + GLOBALS ================= */
+
+const ROOM_ID="{{room_id}}";
+const socket=io();
+
+let peers={};
+let localStream=null;
+let distractionCounter = {};
+let lastBeepTime = 0;
+let reportData = {};
+const USER_NAME = "{{username}}";
+const micBtn=document.getElementById("mic-btn");
+const camBtn=document.getElementById("cam-btn");
+const leaveBtn=document.getElementById("leave-btn");
+const participantsNumber=document.getElementById("participantsNumber");
+const participantsList = document.getElementById("participantsList");
+const videoGrid=document.getElementById("video-grid");
+
+/* ================= ADD VIDEO TILE ================= */
+
+socket.on("disconnect",()=>{
+    console.log("Socket disconnected");
+});
+
+function addRemoteVideo(stream,userId){
+    
+
+    if(document.getElementById("tile-"+userId)) return;
+
+    const wrapper=document.createElement("div");
+    wrapper.className="video-tile";
+    wrapper.id="tile-"+userId;
+
+    const video=document.createElement("video");
+    video.id="video-"+userId;
+    video.srcObject=stream;
+    video.autoplay=true;
+    video.playsInline=true;
+    video.muted=(userId===socket.id);
+
+    // ⭐ ADD AI OVERLAY
+    const ai=document.createElement("div");
+    ai.className="name";
+    ai.id="ai-"+userId;
+    ai.setAttribute("data-sid", userId);
+    ai.innerHTML="Analyzing...";
+
+    wrapper.appendChild(video);
+    wrapper.appendChild(ai);
+
+    videoGrid.appendChild(wrapper);
+}
+
+function playWarningBeep(){
+
+    const now = Date.now();
+
+    if(now - lastBeepTime < 4000) return;
+
+    lastBeepTime = now;
+
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.value = 700;
+
+    gain.gain.value = 0.2;
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start();
+    setTimeout(()=>osc.stop(),300);
+}
+
+
+
+function startAISender(){
+
+    const canvas=document.createElement("canvas");
+    const ctx=canvas.getContext("2d");
+
+    setInterval(()=>{
+
+        const vid=document.getElementById("video-"+socket.id);
+        if(!vid) return;
+
+        canvas.width=vid.videoWidth;
+        canvas.height=vid.videoHeight;
+
+        ctx.drawImage(vid,0,0);
+
+        const img=canvas.toDataURL("image/jpeg",0.6);
+
+        socket.emit("ai-frame",{
+            room:ROOM_ID,
+            image:img
+        });
+
+    },2000); // every 2 sec
+}
+
+
+socket.on("ai-update",data=>{
+
+    const box =
+    document.getElementById("ai-"+data.user) ||
+    document.querySelector('[id^="ai-"][data-sid="'+data.user+'"]');
+
+
+    if(!reportData[data.user]){
+        reportData[data.user] = {
+            emotionHistory: [],
+            focusHistory: [],
+            distractions: 0
+        };
+    }
+
+    // save stats
+    reportData[data.user].emotionHistory.push(data.emotion);
+    reportData[data.user].focusHistory.push(data.focus);
+
+    if(data.away){
+        reportData[data.user].distractions += 1;
+    }
+
+    const username = box.dataset.name || "";
+
+    box.innerHTML =
+        "👤 "+username+
+        "<br>🙂 "+data.emotion+
+        "<br>🎯 "+data.focus+"%" +
+        "<br>⚠️ "+reportData[data.user].distractions;
+
+    // 🔔 beep only for current user
+    if(data.user === socket.id && data.away){
+        playWarningBeep();
+    }
+});
+
+document.getElementById("report-btn").onclick = async ()=>{
+
+    console.log("Generating Report:", reportData);
+
+    const res = await fetch("/generate-report",{
+        method:"POST",
+        headers:{
+            "Content-Type":"application/json"
+        },
+        body:JSON.stringify(reportData)
+    });
+
+    const blob = await res.blob();
+
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "MeetFlow_Report.pdf";
+    a.click();
+};
+
+
+
+/* ================= START CAMERA ================= */
+
+async function startCamera(){
+
+    try{
+
+        localStream = await navigator.mediaDevices.getUserMedia({
+            video:true,
+            audio:true
+        });
+
+        // ✔ Create ONLY ONE self tile
+        addRemoteVideo(localStream, socket.id);
+
+        // ✔ Join room AFTER camera ready
+        socket.emit("join-room",{
+            room:ROOM_ID,
+            name:USER_NAME
+        });
+
+        // ✔ Start AI detection AFTER video exists
+        startAISender();
+
+        console.log("✅ Camera Ready");
+
+    }catch(e){
+        console.error(e);
+        alert("Camera permission failed");
+    }
+}
+
+
+startCamera();
+
+
+/* ================= MIC TOGGLE ================= */
+
+let micEnabled=true;
+
+micBtn.onclick=()=>{
+
+    micEnabled=!micEnabled;
+
+    if(localStream){
+        localStream.getAudioTracks().forEach(t=>t.enabled=micEnabled);
+    }
+
+    micBtn.classList.toggle("active",!micEnabled);
+
+    micBtn.innerHTML=micEnabled
+        ? '<i data-lucide="mic"></i>'
+        : '<i data-lucide="mic-off"></i>';
+
+    lucide.createIcons();
+};
+
+/* ================= CAMERA TOGGLE ================= */
+
+let camEnabled=true;
+
+camBtn.onclick=()=>{
+
+    camEnabled=!camEnabled;
+
+    if(localStream){
+        localStream.getVideoTracks().forEach(t=>t.enabled=camEnabled);
+    }
+
+    camBtn.classList.toggle("active",!camEnabled);
+
+    camBtn.innerHTML=camEnabled
+        ? '<i data-lucide="video"></i>'
+        : '<i data-lucide="video-off"></i>';
+
+    lucide.createIcons();
+};
+
+/* ================= LEAVE MEETING ================= */
+
+leaveBtn.onclick=()=>{
+
+    console.log("🚪 Leaving Meeting");
+
+    socket.emit("join-room",{
+        room:ROOM_ID,
+        name:USER_NAME
+    });
+
+    if(localStream){
+        localStream.getTracks().forEach(t=>t.stop());
+    }
+
+    Object.values(peers).forEach(peer=>peer.close());
+
+    peers={};
+
+    socket.disconnect();
+
+    window.location.href="/meet";
+};
+
+// document.getElementById("report-btn").onclick = async ()=>{
+
+//     const res = await fetch(`/get-report/${ROOM_ID}`);
+//     const data = await res.json();
+
+//     if(!data.length){
+//         alert("No report data yet");
+//         return;
+//     }
+
+//     const user = data[0];   // current user
+
+//     openReportWindow(user);
+// };
+
+/* ================= PARTICIPANT COUNT ================= */
+/* ================= PARTICIPANTS (FIXED DYNAMIC) ================= */
+
+socket.on("update-users", users => {
+
+    console.log("User Map:", users);
+
+    participantsList.innerHTML = "";
+
+    const ids = Object.keys(users);
+
+    participantsNumber.innerText = ids.length;
+
+    ids.forEach(id => {
+
+        const name = users[id];
+
+        // ⭐ UPDATE TILE NAME LABEL
+        const aiBox = document.getElementById("ai-"+id);
+        if(aiBox){
+            aiBox.innerHTML = "👤 " + name + "<br>Analyzing...";
+        }
+
+        // ⭐ BUILD SIDEBAR LIST
+        const item = document.createElement("div");
+        item.className = "participant-item";
+
+        const avatar = document.createElement("div");
+        avatar.className = "participant-avatar";
+        avatar.innerText = name.charAt(0).toUpperCase();
+
+        const label = document.createElement("div");
+        label.innerText = name;
+
+        item.appendChild(avatar);
+        item.appendChild(label);
+
+        participantsList.appendChild(item);
+    });
+});
+
+
+
+/* ================= REMOVE TILE WHEN USER LEAVES ================= */
+
+socket.on("user-disconnected",userId=>{
+
+    console.log("User left:",userId);
+
+    if(peers[userId]){
+        peers[userId].close();
+        delete peers[userId];
+    }
+
+    // ⭐ REMOVE TILE SAFELY
+    const tile=document.getElementById("tile-"+userId);
+    if(tile){
+        tile.remove();
+    }
+});
+
+/* ================= WEBRTC ================= */
+
+function createPeer(userId){
+
+    const peer=new RTCPeerConnection({
+        iceServers:[{urls:"stun:stun.l.google.com:19302"}]
+    });
+
+    peer.ontrack=e=>{
+        addRemoteVideo(e.streams[0],userId);
+    };
+
+    peer.onicecandidate=e=>{
+        if(e.candidate){
+            socket.emit("ice-candidate",{target:userId,candidate:e.candidate});
+        }
+    };
+
+    return peer;
+}
+
+/* USER CONNECTED */
+
+socket.on("user-connected",async userId=>{
+
+    const peer=createPeer(userId);
+    peers[userId]=peer;
+
+    localStream.getTracks().forEach(track=>{
+        peer.addTrack(track,localStream);
+    });
+
+    const offer=await peer.createOffer();
+    await peer.setLocalDescription(offer);
+
+    socket.emit("offer",{target:userId,offer:offer});
+});
+
+/* OFFER */
+
+socket.on("offer",async data=>{
+
+    const peer=createPeer(data.from);
+    peers[data.from]=peer;
+
+    await peer.setRemoteDescription(new RTCSessionDescription(data.offer));
+
+    localStream.getTracks().forEach(track=>{
+        peer.addTrack(track,localStream);
+    });
+
+    const answer=await peer.createAnswer();
+    await peer.setLocalDescription(answer);
+
+    socket.emit("answer",{target:data.from,answer:answer});
+});
+
+/* ANSWER */
+
+socket.on("answer",async data=>{
+    if(peers[data.from]){
+        await peers[data.from].setRemoteDescription(
+            new RTCSessionDescription(data.answer)
+        );
+    }
+});
+
+/* ICE */
+
+socket.on("ice-candidate",async data=>{
+    if(peers[data.from]){
+        await peers[data.from].addIceCandidate(data.candidate);
+    }
+});
+
+lucide.createIcons();
+
+
+
+
+
+</script>
+
+</body>
+</html>

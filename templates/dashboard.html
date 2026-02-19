@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI Meet Dashboard</title>
+
+<style>
+
+body{
+    margin:0;
+    font-family:Segoe UI, sans-serif;
+    background:radial-gradient(circle at top,#081221,#02060f);
+    color:white;
+}
+
+/* NAVBAR */
+.navbar{
+    padding:18px 40px;
+    font-size:22px;
+    letter-spacing:2px;
+    color:#7fffd4;
+    border-bottom:1px solid rgba(255,255,255,0.08);
+}
+
+/* LAYOUT */
+.container{
+    display:flex;
+    gap:25px;
+    padding:30px;
+}
+
+/* LEFT PANEL */
+.analytics{
+    width:280px;
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+}
+
+.card{
+    padding:20px;
+    border-radius:16px;
+    background:rgba(255,255,255,0.05);
+    backdrop-filter:blur(15px);
+    box-shadow:0 0 25px rgba(0,255,170,.15);
+}
+
+.card h3{
+    margin:0 0 10px 0;
+    color:#00ffaa;
+}
+
+.value{
+    font-size:28px;
+    font-weight:bold;
+}
+
+/* CAMERA PANEL */
+.cameraPanel{
+    flex:1;
+    padding:25px;
+    border-radius:18px;
+    background:rgba(255,255,255,0.05);
+    backdrop-filter:blur(20px);
+    box-shadow:0 0 50px rgba(0,255,170,.25);
+    text-align:center;
+}
+
+.cameraPanel img{
+    width:600px;
+    border-radius:14px;
+    border:3px solid #00ffaa;
+}
+
+/* MEETING BUTTON */
+.meetBtn{
+    margin-top:20px;
+    padding:14px 24px;
+    font-size:16px;
+    border:none;
+    border-radius:10px;
+    background:linear-gradient(90deg,#00ffaa,#00d4ff);
+    color:black;
+    cursor:pointer;
+    font-weight:bold;
+    transition:.3s;
+}
+
+.meetBtn:hover{
+    transform:scale(1.05);
+}
+
+</style>
+
+<script>
+
+// fake analytics animation (matches meeting overlay)
+setInterval(()=>{
+
+    document.getElementById("focus").innerText =
+        Math.floor(Math.random()*100)+"%";
+
+    const emotions=["Focused 😎","Neutral 😐","Happy 🙂","Tired 😴"];
+    document.getElementById("emotion").innerText =
+        emotions[Math.floor(Math.random()*emotions.length)];
+
+},2000);
+
+</script>
+
+</head>
+
+<body>
+
+<div class="navbar">
+🚀 AI MEET CONTROL PANEL
+</div>
+
+<div class="container">
+
+<!-- LEFT ANALYTICS -->
+<div class="analytics">
+
+<div class="card">
+<h3>Focus Level</h3>
+<div id="focus" class="value">82%</div>
+</div>
+
+<div class="card">
+<h3>Emotion</h3>
+<div id="emotion" class="value">Neutral 😐</div>
+</div>
+
+<div class="card">
+<h3>Security Status</h3>
+<div class="value">Biometric Verified ✅</div>
+</div>
+
+</div>
+
+<!-- CAMERA + MEETING -->
+<div class="cameraPanel">
+
+<h2>Live AI Observation</h2>
+
+<img src="/camera-feed">
+
+<br>
+
+<a href="/start-meeting">
+<button class="start-btn">+ Start New Meeting</button>
+</a>
+
+</div>
+
+</div>
+
+</body>
+</html>
