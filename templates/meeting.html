@@ -210,6 +210,41 @@ body{
     font-weight:bold;
 }
 
+/* ===== SCANNER STYLE AI OVERLAY ===== */
+
+.ai-overlay{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+}
+
+.ai-box{
+    position:absolute;
+    top:8px;
+    left:8px;
+    background:rgba(0,0,0,.65);
+    padding:6px 10px;
+    border-radius:8px;
+    font-size:12px;
+    color:#00ff9c;
+    line-height:1.4;
+}
+
+.ai-status{
+    position:absolute;
+    bottom:8px;
+    left:8px;
+    background:rgba(0,0,0,.65);
+    padding:5px 10px;
+    border-radius:6px;
+    font-size:12px;
+    color:#00ccff;
+}
+
+.video-tile.scanning{
+    box-shadow:0 0 12px #00ff9c inset;
+}
+
 
 /* MOBILE OPTIMIZATION */
 
@@ -289,10 +324,6 @@ body{
         <i data-lucide="mic"></i>
     </button>
 
-    <button id="cam-btn" class="control-btn">
-        <i data-lucide="video"></i>
-    </button>
-
     <button id="leave-btn" class="control-btn leave">
         <i data-lucide="phone-off"></i>
     </button>
@@ -304,8 +335,11 @@ body{
 /* ================= SOCKET + GLOBALS ================= */
 
 const ROOM_ID="{{room_id}}";
-const socket=io();
-
+const socket = io({
+    transports: ["polling"],   // ⭐ FORCE STABLE CONNECTION THROUGH NGROK
+    upgrade: false
+});
+const IS_HOST = "{{ is_host }}".toLowerCase() === "true";
 let peers={};
 let localStream=null;
 let distractionCounter = {};
@@ -313,7 +347,6 @@ let lastBeepTime = 0;
 let reportData = {};
 const USER_NAME = "{{username}}";
 const micBtn=document.getElementById("mic-btn");
-const camBtn=document.getElementById("cam-btn");
 const leaveBtn=document.getElementById("leave-btn");
 const participantsNumber=document.getElementById("participantsNumber");
 const participantsList = document.getElementById("participantsList");
@@ -342,15 +375,26 @@ function addRemoteVideo(stream,userId){
     video.muted=(userId===socket.id);
 
     // ⭐ ADD AI OVERLAY
-    const ai=document.createElement("div");
-    ai.className="name";
-    ai.id="ai-"+userId;
-    ai.setAttribute("data-sid", userId);
-    ai.innerHTML="Analyzing...";
+    const overlay = document.createElement("div");
+    overlay.className="ai-overlay";
+
+    const aiBox = document.createElement("div");
+    aiBox.className="ai-box";
+    aiBox.id="ai-"+userId;
+    aiBox.setAttribute("data-sid", userId);
+    aiBox.innerHTML="🔍 Detecting...";
+
+    const aiStatus = document.createElement("div");
+    aiStatus.className="ai-status";
+    aiStatus.id="status-"+userId;
+    aiStatus.innerText="SCANNING";
+
+    overlay.appendChild(aiBox);
+    overlay.appendChild(aiStatus);
 
     wrapper.appendChild(video);
-    wrapper.appendChild(ai);
-
+    wrapper.appendChild(overlay);
+    
     videoGrid.appendChild(wrapper);
 }
 
@@ -386,24 +430,36 @@ function startAISender(){
     const canvas=document.createElement("canvas");
     const ctx=canvas.getContext("2d");
 
+    let aiBusy = false;
+
     setInterval(()=>{
 
-        const vid=document.getElementById("video-"+socket.id);
-        if(!vid) return;
+        if(aiBusy) return;
 
-        canvas.width=vid.videoWidth;
-        canvas.height=vid.videoHeight;
+        const vid=document.querySelector("#tile-"+socket.id+" video");
 
-        ctx.drawImage(vid,0,0);
+        // ⭐ WAIT until REAL frames exist
+        if(!vid || vid.readyState < 2){
+            return;
+        }
 
-        const img=canvas.toDataURL("image/jpeg",0.6);
+        aiBusy = true;
+
+        canvas.width = 320;
+        canvas.height = 240;
+
+        ctx.drawImage(vid,0,0,320,240);
+
+        const img=canvas.toDataURL("image/jpeg",0.7);
 
         socket.emit("ai-frame",{
             room:ROOM_ID,
             image:img
         });
 
-    },2000); // every 2 sec
+        setTimeout(()=> aiBusy=false,1200);
+
+    },1500);
 }
 
 
@@ -413,6 +469,7 @@ socket.on("ai-update",data=>{
     document.getElementById("ai-"+data.user) ||
     document.querySelector('[id^="ai-"][data-sid="'+data.user+'"]');
 
+    const statusBox = document.getElementById("status-"+data.user);
 
     if(!reportData[data.user]){
         reportData[data.user] = {
@@ -432,16 +489,47 @@ socket.on("ai-update",data=>{
 
     const username = box.dataset.name || "";
 
-    box.innerHTML =
-        "👤 "+username+
-        "<br>🙂 "+data.emotion+
-        "<br>🎯 "+data.focus+"%" +
-        "<br>⚠️ "+reportData[data.user].distractions;
+    const hostTag = (data.user === socket.id && IS_HOST)
+    ? " 👑 HOST"
+    : "";
+
+        box.innerHTML = `
+        <div style="
+        background:rgba(0,0,0,.6);
+        padding:6px 10px;
+        border-radius:8px;
+        font-size:12px;
+        display:inline-block;
+        line-height:1.4;
+        ">
+        ${hostTag}<br>
+        🙂 ${data.emotion.toUpperCase()}<br>
+        🎯 Focus: ${data.focus}%<br>
+        ⚠️ Distract: ${data.distraction}%
+        </div>
+        `;
+
+
+    if(statusBox){
+
+        if(data.away){
+            statusBox.innerText="AWAY";
+            statusBox.style.color="red";
+        }
+        else if(data.distraction > 50){
+            statusBox.innerText="DISTRACTED";
+            statusBox.style.color="orange";
+        }
+        else{
+            statusBox.innerText="FOCUSED";
+            statusBox.style.color="#00ccff";
+        }
+    }
 
     // 🔔 beep only for current user
-    if(data.user === socket.id && data.away){
-        playWarningBeep();
-    }
+    if(data.user === socket.id && data.away && !IS_HOST){
+    playWarningBeep();
+}
 });
 
 document.getElementById("report-btn").onclick = async ()=>{
@@ -474,9 +562,14 @@ async function startCamera(){
     try{
 
         localStream = await navigator.mediaDevices.getUserMedia({
-            video:true,
+            video:{
+                facingMode:"user",
+                width:{ideal:640},
+                height:{ideal:480}
+            },
             audio:true
         });
+
 
         // ✔ Create ONLY ONE self tile
         addRemoteVideo(localStream, socket.id);
@@ -492,10 +585,11 @@ async function startCamera(){
 
         console.log("✅ Camera Ready");
 
-    }catch(e){
-        console.error(e);
-        alert("Camera permission failed");
     }
+    catch(e){
+    console.error("CAMERA ERROR:", e);
+    alert("Camera error: " + e.name + " - " + e.message);
+}
 }
 
 
@@ -519,27 +613,6 @@ micBtn.onclick=()=>{
     micBtn.innerHTML=micEnabled
         ? '<i data-lucide="mic"></i>'
         : '<i data-lucide="mic-off"></i>';
-
-    lucide.createIcons();
-};
-
-/* ================= CAMERA TOGGLE ================= */
-
-let camEnabled=true;
-
-camBtn.onclick=()=>{
-
-    camEnabled=!camEnabled;
-
-    if(localStream){
-        localStream.getVideoTracks().forEach(t=>t.enabled=camEnabled);
-    }
-
-    camBtn.classList.toggle("active",!camEnabled);
-
-    camBtn.innerHTML=camEnabled
-        ? '<i data-lucide="video"></i>'
-        : '<i data-lucide="video-off"></i>';
 
     lucide.createIcons();
 };
