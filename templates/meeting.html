@@ -12,7 +12,7 @@
 
 <style>
 
-/* ================= BASE ================= */
+
 
 body{
     margin:0;
@@ -22,7 +22,7 @@ body{
     overflow:hidden;
 }
 
-/* ================= TOPBAR ================= */
+
 
 .topbar{
     height:60px;
@@ -39,14 +39,13 @@ body{
     border-radius:20px;
 }
 
-/* ================= LAYOUT ================= */
 
 .main{
     height:calc(100vh - 60px);
     display:flex;
 }
 
-/* VIDEO GRID */
+
 
 #video-grid{
     display:grid;
@@ -82,7 +81,7 @@ body{
     font-size:13px;
 }
 
-/* SELF CAMERA FLOAT */
+
 
 #self-video{
     position:fixed;
@@ -102,7 +101,6 @@ body{
     object-fit:cover;
 }
 
-/* SIDEBAR */
 
 .sidebar{
     width:260px;
@@ -210,7 +208,7 @@ body{
     font-weight:bold;
 }
 
-/* ===== SCANNER STYLE AI OVERLAY ===== */
+
 
 .ai-overlay{
     position:absolute;
@@ -246,7 +244,6 @@ body{
 }
 
 
-/* MOBILE OPTIMIZATION */
 
 @media(max-width:600px){
 
@@ -332,11 +329,11 @@ body{
 
 <script>
 
-/* ================= SOCKET + GLOBALS ================= */
+
 
 const ROOM_ID="{{room_id}}";
 const socket = io({
-    transports: ["polling"],   // ⭐ FORCE STABLE CONNECTION THROUGH NGROK
+    transports: ["polling"],   
     upgrade: false
 });
 const IS_HOST = "{{ is_host }}".toLowerCase() === "true";
@@ -352,7 +349,7 @@ const participantsNumber=document.getElementById("participantsNumber");
 const participantsList = document.getElementById("participantsList");
 const videoGrid=document.getElementById("video-grid");
 
-/* ================= ADD VIDEO TILE ================= */
+
 
 socket.on("disconnect",()=>{
     console.log("Socket disconnected");
@@ -374,7 +371,7 @@ function addRemoteVideo(stream,userId){
     video.playsInline=true;
     video.muted=(userId===socket.id);
 
-    // ⭐ ADD AI OVERLAY
+    
     const overlay = document.createElement("div");
     overlay.className="ai-overlay";
 
@@ -438,7 +435,7 @@ function startAISender(){
 
         const vid=document.querySelector("#tile-"+socket.id+" video");
 
-        // ⭐ WAIT until REAL frames exist
+        
         if(!vid || vid.readyState < 2){
             return;
         }
@@ -479,7 +476,7 @@ socket.on("ai-update",data=>{
         };
     }
 
-    // save stats
+  
     reportData[data.user].emotionHistory.push(data.emotion);
     reportData[data.user].focusHistory.push(data.focus);
 
@@ -526,7 +523,7 @@ socket.on("ai-update",data=>{
         }
     }
 
-    // 🔔 beep only for current user
+    
     if(data.user === socket.id && data.away && !IS_HOST){
     playWarningBeep();
 }
@@ -555,7 +552,6 @@ document.getElementById("report-btn").onclick = async ()=>{
 
 
 
-/* ================= START CAMERA ================= */
 
 async function startCamera(){
 
@@ -571,16 +567,16 @@ async function startCamera(){
         });
 
 
-        // ✔ Create ONLY ONE self tile
+        
         addRemoteVideo(localStream, socket.id);
 
-        // ✔ Join room AFTER camera ready
+        
         socket.emit("join-room",{
             room:ROOM_ID,
             name:USER_NAME
         });
 
-        // ✔ Start AI detection AFTER video exists
+       
         startAISender();
 
         console.log("✅ Camera Ready");
@@ -596,7 +592,6 @@ async function startCamera(){
 startCamera();
 
 
-/* ================= MIC TOGGLE ================= */
 
 let micEnabled=true;
 
@@ -617,7 +612,7 @@ micBtn.onclick=()=>{
     lucide.createIcons();
 };
 
-/* ================= LEAVE MEETING ================= */
+
 
 leaveBtn.onclick=()=>{
 
@@ -641,23 +636,6 @@ leaveBtn.onclick=()=>{
     window.location.href="/meet";
 };
 
-// document.getElementById("report-btn").onclick = async ()=>{
-
-//     const res = await fetch(`/get-report/${ROOM_ID}`);
-//     const data = await res.json();
-
-//     if(!data.length){
-//         alert("No report data yet");
-//         return;
-//     }
-
-//     const user = data[0];   // current user
-
-//     openReportWindow(user);
-// };
-
-/* ================= PARTICIPANT COUNT ================= */
-/* ================= PARTICIPANTS (FIXED DYNAMIC) ================= */
 
 socket.on("update-users", users => {
 
@@ -673,13 +651,13 @@ socket.on("update-users", users => {
 
         const name = users[id];
 
-        // ⭐ UPDATE TILE NAME LABEL
+        
         const aiBox = document.getElementById("ai-"+id);
         if(aiBox){
             aiBox.innerHTML = "👤 " + name + "<br>Analyzing...";
         }
 
-        // ⭐ BUILD SIDEBAR LIST
+       
         const item = document.createElement("div");
         item.className = "participant-item";
 
@@ -699,7 +677,7 @@ socket.on("update-users", users => {
 
 
 
-/* ================= REMOVE TILE WHEN USER LEAVES ================= */
+
 
 socket.on("user-disconnected",userId=>{
 
@@ -710,14 +688,14 @@ socket.on("user-disconnected",userId=>{
         delete peers[userId];
     }
 
-    // ⭐ REMOVE TILE SAFELY
+    
     const tile=document.getElementById("tile-"+userId);
     if(tile){
         tile.remove();
     }
 });
 
-/* ================= WEBRTC ================= */
+
 
 function createPeer(userId){
 
@@ -738,7 +716,7 @@ function createPeer(userId){
     return peer;
 }
 
-/* USER CONNECTED */
+
 
 socket.on("user-connected",async userId=>{
 
@@ -755,7 +733,7 @@ socket.on("user-connected",async userId=>{
     socket.emit("offer",{target:userId,offer:offer});
 });
 
-/* OFFER */
+
 
 socket.on("offer",async data=>{
 
@@ -774,7 +752,7 @@ socket.on("offer",async data=>{
     socket.emit("answer",{target:data.from,answer:answer});
 });
 
-/* ANSWER */
+
 
 socket.on("answer",async data=>{
     if(peers[data.from]){
@@ -784,7 +762,7 @@ socket.on("answer",async data=>{
     }
 });
 
-/* ICE */
+
 
 socket.on("ice-candidate",async data=>{
     if(peers[data.from]){
